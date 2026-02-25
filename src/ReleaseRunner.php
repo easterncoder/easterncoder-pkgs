@@ -125,7 +125,6 @@ final class ReleaseRunner {
 	 * @return void
 	 */
 	private function ensureBinaryExists( string $binary ): void {
-		$process = new Process( array( 'command', '-v', $binary ) );
 		exec( 'command -v ' . escapeshellarg( $binary ) . ' >/dev/null 2>&1', $output, $exitCode );
 		if ( 0 !== $exitCode ) {
 			fwrite( STDERR, "{$binary} is required but not found in PATH.\n" );
