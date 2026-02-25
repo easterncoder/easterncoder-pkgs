@@ -24,11 +24,18 @@ Then run:
 composer release
 ```
 
+To force a specific release version via release-please footer:
+
+```bash
+composer release -- --version 1.2.3
+```
+
 The command:
 - validates clean `main`
 - pushes `main`
 - waits for the release-please PR
 - merges that PR
+- when `--version` is provided, it creates an empty commit with `Release-As: <version>` before pushing
 
 ## Environment variables
 

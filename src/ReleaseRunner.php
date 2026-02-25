@@ -11,9 +11,16 @@ final class ReleaseRunner {
 	/**
 	 * Executes the release flow.
 	 *
+	 * @param array<int,string> $args Command line arguments.
 	 * @return int
 	 */
-	public function run(): int {
+	public function run( array $args = array() ): int {
+		$options = $this->parseOptions( $args );
+		if ( true === $options['help'] ) {
+			$this->printUsage();
+			return 0;
+		}
+
 		$this->ensureBinaryExists( 'git' );
 		$this->ensureBinaryExists( 'gh' );
 
@@ -27,6 +34,11 @@ final class ReleaseRunner {
 		if ( '' !== $status ) {
 			fwrite( STDERR, "Working tree is not clean. Commit or stash changes first.\n" );
 			return 1;
+		}
+
+		if ( '' !== $options['version'] ) {
+			echo "Creating Release-As commit for {$options['version']}...\n";
+			$this->createReleaseAsCommit( $options['version'] );
 		}
 
 		$repoSlug = $this->detectRepoSlug();
@@ -49,6 +61,116 @@ final class ReleaseRunner {
 
 		echo "Release flow complete.\n";
 		return 0;
+	}
+
+	/**
+	 * Parses command line options for the release command.
+	 *
+	 * @param array<int,string> $args Raw command line arguments.
+	 * @return array{help:bool,version:string}
+	 */
+	private function parseOptions( array $args ): array {
+		$options = array(
+			'help'    => false,
+			'version' => '',
+		);
+
+		$argCount = count( $args );
+		for ( $index = 0; $index < $argCount; $index++ ) {
+			$argument = $args[ $index ];
+
+			if ( '--help' === $argument || '-h' === $argument ) {
+				$options['help'] = true;
+				continue;
+			}
+
+			if ( str_starts_with( $argument, '--version=' ) ) {
+				$this->ensureVersionNotSet( $options['version'] );
+				$options['version'] = substr( $argument, strlen( '--version=' ) );
+				continue;
+			}
+
+			if ( '--version' === $argument ) {
+				$this->ensureVersionNotSet( $options['version'] );
+				if ( ! isset( $args[ $index + 1 ] ) || str_starts_with( $args[ $index + 1 ], '--' ) ) {
+					fwrite( STDERR, "--version requires a value.\n" );
+					$this->printUsage();
+					exit( 1 );
+				}
+
+				$options['version'] = $args[ $index + 1 ];
+				$index++;
+				continue;
+			}
+
+			fwrite( STDERR, "Unknown option: {$argument}\n" );
+			$this->printUsage();
+			exit( 1 );
+		}
+
+		if ( '' !== $options['version'] && ! $this->isValidVersion( $options['version'] ) ) {
+			fwrite( STDERR, "Invalid version: {$options['version']}. Use SemVer (for example 1.2.3 or 1.2.3-beta.1).\n" );
+			exit( 1 );
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Prevents duplicate version arguments from being accepted.
+	 *
+	 * @param string $version Current parsed version value.
+	 * @return void
+	 */
+	private function ensureVersionNotSet( string $version ): void {
+		if ( '' !== $version ) {
+			fwrite( STDERR, '--version can only be set once.' . "\n" );
+			exit( 1 );
+		}
+	}
+
+	/**
+	 * Validates a SemVer string for Release-As usage.
+	 *
+	 * @param string $version Proposed version value.
+	 * @return bool
+	 */
+	private function isValidVersion( string $version ): bool {
+		$pattern = '/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/';
+		return 1 === preg_match( $pattern, $version );
+	}
+
+	/**
+	 * Creates an empty commit with a Release-As footer.
+	 *
+	 * @param string $version Version that release-please should honor.
+	 * @return void
+	 */
+	private function createReleaseAsCommit( string $version ): void {
+		$this->mustRun(
+			array(
+				'git',
+				'commit',
+				'--allow-empty',
+				'-m',
+				"chore(release): force version {$version}",
+				'-m',
+				"Release-As: {$version}",
+			),
+			'Failed to create Release-As commit.'
+		);
+	}
+
+	/**
+	 * Prints command usage details.
+	 *
+	 * @return void
+	 */
+	private function printUsage(): void {
+		echo "Usage: easterncoder-release [--version <x.y.z>] [--help]\n";
+		echo "Options:\n";
+		echo "  --version <x.y.z>  Create an empty commit with 'Release-As: <x.y.z>'.\n";
+		echo "  --help             Show this help message.\n";
 	}
 
 	/**
