@@ -4,8 +4,7 @@
   "type": "library",
   "license": "MIT",
   "require": {
-    "php": ">=8.4",
-    "symfony/process": "^7.2"
+    "php": ">=8.4"
   },
   "autoload": {
     "psr-4": {

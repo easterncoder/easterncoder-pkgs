@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace EasterncoderPkgs;
 
-use Symfony\Component\Process\Process;
-
 /**
  * Runs release automation for repositories using release-please.
  */
@@ -128,9 +126,8 @@ final class ReleaseRunner {
 	 */
 	private function ensureBinaryExists( string $binary ): void {
 		$process = new Process( array( 'command', '-v', $binary ) );
-		$process->run();
-
-		if ( ! $process->isSuccessful() ) {
+		exec( 'command -v ' . escapeshellarg( $binary ) . ' >/dev/null 2>&1', $output, $exitCode );
+		if ( 0 !== $exitCode ) {
 			fwrite( STDERR, "{$binary} is required but not found in PATH.\n" );
 			exit( 1 );
 		}
@@ -144,15 +141,26 @@ final class ReleaseRunner {
 	 * @return string
 	 */
 	private function mustRun( array $command, string $errorMessage ): string {
-		$process = new Process( $command );
-		$process->run();
+		$escapedCommand = implode(
+			' ',
+			array_map(
+				static function ( string $part ): string {
+					return escapeshellarg( $part );
+				},
+				$command
+			)
+		);
 
-		if ( ! $process->isSuccessful() ) {
-			$message = trim( $process->getErrorOutput() . "\n" . $process->getOutput() );
+		$output   = array();
+		$exitCode = 0;
+		exec( $escapedCommand . ' 2>&1', $output, $exitCode );
+
+		if ( 0 !== $exitCode ) {
+			$message = trim( implode( "\n", $output ) );
 			fwrite( STDERR, $errorMessage . "\n" . $message . "\n" );
 			exit( 1 );
 		}
 
-		return trim( $process->getOutput() );
+		return trim( implode( "\n", $output ) );
 	}
 }
