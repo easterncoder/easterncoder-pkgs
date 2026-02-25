@@ -1,0 +1,26 @@
+{
+  "name": "easterncoder/easterncoder-pkgs",
+  "description": "Shared release tooling for Easterncoder WordPress plugin repositories.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.4",
+    "symfony/process": "^7.2"
+  },
+  "autoload": {
+    "psr-4": {
+      "EasterncoderPkgs\\": "src/"
+    }
+  },
+  "bin": [
+    "bin/easterncoder-release"
+  ],
+  "authors": [
+    {
+      "name": "Mike Lopez",
+      "email": "e@mikelopez.com"
+    }
+  ],
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
